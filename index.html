@@ -13,7 +13,6 @@
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body id="b">
@@ -29,11 +28,11 @@
   <button onclick="db.ref('maint').set(!maint)">Переключить 403 (Блокировка)</button>
 </div>
 <div class="card">
-  <h2>Добавить</h2>
-  <input id="t" placeholder="Название" /><textarea id="ly" placeholder="Текст песни"></textarea>
-  <label>Аудио (.mp3)</label><input type="file" id="aud" accept="audio/*" />
-  <label>Видео (.mp4, опция)</label><input type="file" id="vid" accept="video/*" />
-  <input id="pr" placeholder="ИИ Обложка (описание)" />
+  <h2>Добавить песню</h2>
+  <input id="t" placeholder="Название песни" /><textarea id="ly" placeholder="Текст песни"></textarea>
+  <input id="aud" placeholder="Прямая интернет-ссылка на MP3 файл" />
+  <input id="vid" placeholder="Прямая интернет-ссылка на MP4 видео (опция)" />
+  <input id="pr" placeholder="Описание обложки для ИИ" />
   <button onclick="add()" id="pub">Опубликовать</button>
 </div>
 <div class="card"><h2>Песни</h2><div id="sl"></div></div>
@@ -45,9 +44,9 @@
   <div id="rl" style="margin-top:15px;"></div>
 </div>
 <script>
-  const cfg={projectId:"music-777-b2c46",databaseURL:"https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app",storageBucket:"music-777-b2c46.firebasestorage.app"};
+  const cfg={projectId:"music-777-b2c46",databaseURL:"https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"};
   firebase.initializeApp(cfg);
-  const db=firebase.database(),storage=firebase.storage(),auth=firebase.auth();
+  const db=firebase.database(),auth=firebase.auth();
   let admin=false,maint=false;
 
   db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)document.getElementById("b").innerHTML="<h1>403 Forbidden</h1><p>Сайт временно закрыт.</p>";});
@@ -60,18 +59,18 @@
   });
 
   async function login(){const e=prompt("Email:"),p=prompt("Пароль:");if(e&&p)try{await auth.signInWithEmailAndPassword(e,p);}catch(err){alert(err.message);}}
+  
   async function add(){
-    const title=document.getElementById("t").value,lyrics=document.getElementById("ly").value,aFile=document.getElementById("aud").files[0],vFile=document.getElementById("vid").files[0];
-    if(!title||!lyrics||!aFile)return alert("Заполните поля!");
-    const btn=document.getElementById("pub");btn.disabled=true;btn.innerText="Загрузка...";
+    const title=document.getElementById("t").value.trim(),lyrics=document.getElementById("ly").value.trim(),audioUrl=document.getElementById("aud").value.trim(),videoUrl=document.getElementById("vid").value.trim();
+    if(!title||!lyrics||!audioUrl)return alert("Заполните поля!");
+    const btn=document.getElementById("pub");btn.disabled=true;
     try{
-      const aSnap=await storage.ref("audio/"+Date.now()).put(aFile),audioUrl=await aSnap.ref.getDownloadURL();
-      let videoUrl="";if(vFile){const vSnap=await storage.ref("video/"+Date.now()).put(vFile);videoUrl=await vSnap.ref.getDownloadURL();}
-      const cover="https://image.pollinations.ai/prompt/"+encodeURIComponent(document.getElementById("pr").value||(title+" cover"))+"?width=400&nologo=true";
+      const cover="https://image.pollinations.ai/prompt/"+encodeURIComponent(document.getElementById("pr").value.trim()||(title+" cover"))+"?width=400&nologo=true";
       await db.ref("songs").push({title,lyrics,cover,audioUrl,videoUrl});
-      loadS();alert("Успешно!");
+      document.getElementById("t").value="";document.getElementById("ly").value="";document.getElementById("aud").value="";document.getElementById("vid").value="";document.getElementById("pr").value="";
+      loadS();alert("Песня успешно опубликована!");
     }catch(e){alert(e.message);}
-    btn.disabled=false;btn.innerText="Опубликовать";
+    btn.disabled=false;
   }
 
   function loadS(){
@@ -100,7 +99,7 @@
       const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
       const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
       const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
-      c.innerHTML=`<h4 style="color:#fbbf24;">Средний рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
+      c.innerHTML=`<h4 style="color:#fbbf24;">Рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
         <div style="background:#0f172a;padding:10px;margin-bottom:10px;border-radius:6px;display:flex;justify-content:space-between;">
           <div><strong>${e(r.author)} (${"⭐".repeat(r.rating||5)}):</strong><p>${e(r.text)}</p></div>
           ${admin?`<button onclick="del('reviews','${id}')">🗑️</button>`:""}
