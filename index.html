@@ -46,7 +46,11 @@
   <div id="rl" style="margin-top:15px;"></div>
 </div>
 <script>
-  const cfg={projectId:"music-777-b2c46",databaseURL:"https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"};
+  const cfg={
+    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь сюда свой Web API Key!
+    projectId: "music-777-b2c46",
+    databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"
+  };
   firebase.initializeApp(cfg);
   const db=firebase.database(),auth=firebase.auth();
   let admin=false,maint=false;
@@ -64,7 +68,7 @@
     const e=prompt("Введите Email:"),p=prompt("Введите Пароль:");if(!e||!p)return;
     try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
       if(confirm("Аккаунт не найден. Создать новый профиль?")){
-        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно зарегистрировано!");}catch(rErr){alert(rErr.message);}
+        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно!");}catch(rErr){alert(rErr.message);}
       }
     }
   }
@@ -99,28 +103,4 @@
   }
 
   async function addR(){
-    const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
-    if(!t)return alert("Напишите отзыв!");
-    if(!grecaptcha.getResponse())return alert("Подтвердите, что вы не робот!");
-    await db.ref("reviews").push({author:a,text:t,rating:r});
-    document.getElementById("rt").value="";grecaptcha.reset();loadR();
-  }
-
-  function loadR(){
-    db.ref("reviews").once("value",s=>{
-      const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
-      const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
-      const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
-      c.innerHTML=`<h4 style="color:#fbbf24;">Рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
-        <div style="background:#0f172a;padding:10px;margin-bottom:10px;border-radius:6px;display:flex;justify-content:space-between;">
-          <div><strong>${e(r.author)} (${"⭐".repeat(r.rating||5)}):</strong><p>${e(r.text)}</p></div>
-          ${admin?`<button onclick="del('reviews','${id}')">🗑️</button>`:""}
-        </div>`).join("");
-    });
-  }
-
-  async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
-  function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
-</script>
-</body>
-</html>
+    const a=
