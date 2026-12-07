@@ -11,6 +11,7 @@
     .cov{width:100px;height:100px;object-fit:cover;border-radius:8px;}
     audio,video{width:100%;margin-top:5px;}
   </style>
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
@@ -19,7 +20,7 @@
 <header style="display:flex;justify-content:space-between;align-items:center;">
   <h1>🎵 Песенник</h1>
   <div>
-    <button onclick="login()" id="li">Админ</button>
+    <button onclick="login()" id="li">Войти / Регистрация</button>
     <button onclick="auth.signOut()" id="lo" style="display:none;">Выйти</button>
   </div>
 </header>
@@ -40,6 +41,7 @@
   <h2>Отзывы</h2>
   <input id="auth" placeholder="Имя" /><textarea id="rt" placeholder="Текст"></textarea>
   <select id="sr"><option value="5">⭐⭐⭐⭐⭐</option><option value="4">⭐⭐⭐⭐</option><option value="3">⭐⭐⭐</option><option value="2">⭐⭐</option><option value="1">⭐</option></select>
+  <div class="g-recaptcha" data-sitekey="6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI" style="margin-bottom:10px;"></div>
   <button onclick="addR()">Отправить</button>
   <div id="rl" style="margin-top:15px;"></div>
 </div>
@@ -51,14 +53,21 @@
 
   db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)document.getElementById("b").innerHTML="<h1>403 Forbidden</h1><p>Сайт временно закрыт.</p>";});
   auth.onAuthStateChanged(u=>{
-    admin=!!u;
-    document.getElementById("li").style.display=admin?"none":"block";
-    document.getElementById("lo").style.display=admin?"block":"none";
+    admin=u&&u.email==="egor-admin@music777.ru"; // ⚠️ ЗАМЕНИ НА СВОЮ ПОЧТУ АДМИНА!
+    document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
+    document.getElementById("lo").style.display=u?"block":"none";
     document.getElementById("ap").style.display=admin?"block":"none";
     loadS();loadR();
   });
 
-  async function login(){const e=prompt("Email:"),p=prompt("Пароль:");if(e&&p)try{await auth.signInWithEmailAndPassword(e,p);}catch(err){alert(err.message);}}
+  async function login(){
+    const e=prompt("Введите Email:"),p=prompt("Введите Пароль:");if(!e||!p)return;
+    try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
+      if(confirm("Аккаунт не найден. Создать новый профиль?")){
+        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно зарегистрировано!");}catch(rErr){alert(rErr.message);}
+      }
+    }
+  }
   
   async function add(){
     const title=document.getElementById("t").value.trim(),lyrics=document.getElementById("ly").value.trim(),audioUrl=document.getElementById("aud").value.trim(),videoUrl=document.getElementById("vid").value.trim();
@@ -68,7 +77,7 @@
       const cover="https://image.pollinations.ai/prompt/"+encodeURIComponent(document.getElementById("pr").value.trim()||(title+" cover"))+"?width=400&nologo=true";
       await db.ref("songs").push({title,lyrics,cover,audioUrl,videoUrl});
       document.getElementById("t").value="";document.getElementById("ly").value="";document.getElementById("aud").value="";document.getElementById("vid").value="";document.getElementById("pr").value="";
-      loadS();alert("Песня успешно опубликована!");
+      loadS();alert("Успешно!");
     }catch(e){alert(e.message);}
     btn.disabled=false;
   }
@@ -91,7 +100,10 @@
 
   async function addR(){
     const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
-    if(!t)return alert("Напишите отзыв!");await db.ref("reviews").push({author:a,text:t,rating:r});loadR();
+    if(!t)return alert("Напишите отзыв!");
+    if(!grecaptcha.getResponse())return alert("Подтвердите, что вы не робот!");
+    await db.ref("reviews").push({author:a,text:t,rating:r});
+    document.getElementById("rt").value="";grecaptcha.reset();loadR();
   }
 
   function loadR(){
