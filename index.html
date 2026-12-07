@@ -47,7 +47,7 @@
 </div>
 <script>
   const cfg={
-    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь свой Web API Key!
+    apiKey: "ВСТАВЬ_СВОЙ_API_KEY", // 👈 Вставь свой Web API Key!
     projectId: "music-777-b2c46",
     databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"
   };
@@ -55,7 +55,23 @@
   const db=firebase.database(),auth=firebase.auth();
   let admin=false,maint=false;
 
-  db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)document.getElementById("b").innerHTML="<h1>403 Forbidden</h1><p>Сайт временно закрыт.</p>";});
+  db.ref("maint").on("value",s=>{
+    maint=s.val();
+    if(maint&&!admin){
+      document.body.style.margin="0";
+      document.body.innerHTML=`
+        <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#ffffff;color:#000000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999999;font-family:sans-serif;padding:20px;box-sizing:border-box;">
+          <div style="text-align:center;max-width:500px;width:100%;">
+            <h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;font-family:sans-serif;">403 Forbidden</h1>
+            <hr style="border:0;border-top:1px solid #000000;margin:15px 0;">
+            <p style="font-size:18px;margin:0;font-family:serif;font-style:italic;">nginx</p>
+          </div>
+        </div>`;
+    }else if(!maint){
+      if(document.getElementById("sl")===null) window.location.reload();
+    }
+  });
+
   auth.onAuthStateChanged(u=>{
     admin=u&&u.email==="kalesegor@yandex.ru"; // ⚠️ ЗАМЕНИ НА СВОЮ ПОЧТУ АДМИНА!
     document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
@@ -74,7 +90,7 @@
   }
   
   async function add(){
-    if(!auth.currentUser) return alert("Пожалуйста, войдите в систему, чтобы загрузить песню!");
+    if(!auth.currentUser) return alert("Войдите в систему, чтобы добавить песню!");
     const title=document.getElementById("t").value.trim(),lyrics=document.getElementById("ly").value.trim(),audioUrl=document.getElementById("aud").value.trim(),videoUrl=document.getElementById("vid").value.trim();
     if(!title||!lyrics||!audioUrl)return alert("Заполните поля!");
     const btn=document.getElementById("pub");btn.disabled=true;
@@ -91,43 +107,4 @@
     db.ref("songs").once("value",s=>{
       const d=s.val(),c=document.getElementById("sl");if(!d)return c.innerHTML="Нет песен.";
       c.innerHTML=Object.entries(d).reverse().map(([id,g])=>`
-        <div class="song">
-          <img class="cov" src="${e(g.cover)}"/>
-          <div>
-            <h3>${e(g.title)} ${admin?`<button onclick="del('songs','${id}')">🗑️</button>`:""}</h3>
-            <p>${e(g.lyrics)}</p><audio controls src="${e(g.audioUrl)}"></audio>
-            ${g.videoUrl ? (g.videoUrl.includes("videovssylku.ru") ? 
-              `<iframe src="${e(g.videoUrl)}" style="height:300px;border-radius:8px;margin-top:10px;"></iframe>` : 
-              `<video controls src="${e(g.videoUrl)}" style="border-radius:8px;margin-top:10px;"></video>`) : ""}
-            <a href="${e(g.audioUrl)}" download target="_blank" style="color:#6366f1;display:block;margin-top:5px;font-weight:bold;">📥 Скачать MP3</a>
-          </div>
-        </div>`).join("");
-    });
-  }
-
-  async function addR(){
-    const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
-    if(!t)return alert("Напишите отзыв!");
-    if(!grecaptcha.getResponse())return alert("Подтвердите, что вы не робот!");
-    await db.ref("reviews").push({author:a,text:t,rating:r});
-    document.getElementById("rt").value="";grecaptcha.reset();loadR();
-  }
-
-  function loadR(){
-    db.ref("reviews").once("value",s=>{
-      const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
-      const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
-      const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
-      c.innerHTML=`<h4 style="color:#fbbf24;">Рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
-        <div style="background:#0f172a;padding:10px;margin-bottom:10px;border-radius:6px;display:flex;justify-content:space-between;">
-          <div><strong>${e(r.author)} (${"⭐".repeat(r.rating||5)}):</strong><p>${e(r.text)}</p></div>
-          ${admin?`<button onclick="del('reviews','${id}')">🗑️</button>`:""}
-        </div>`).join("");
-    });
-  }
-
-  async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
-  function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
-</script>
-</body>
-</html>
+        <div class="
