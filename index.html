@@ -9,7 +9,7 @@
     button{background:#6366f1;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;}
     .song{display:grid;grid-template-columns:100px 1fr;gap:15px;border-bottom:1px solid #334155;padding:10px 0;}
     .cov{width:100px;height:100px;object-fit:cover;border-radius:8px;}
-    audio,video{width:100%;margin-top:5px;}
+    audio,video,iframe{width:100%;margin-top:5px;border:none;}
   </style>
   <script src="https://www.google.com/recaptcha/api.js" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -32,7 +32,7 @@
   <h2>Добавить песню</h2>
   <input id="t" placeholder="Название песни" /><textarea id="ly" placeholder="Текст песни"></textarea>
   <input id="aud" placeholder="Прямая ссылка на MP3 файл" />
-  <input id="vid" placeholder="Прямая ссылка на MP4 видео (опция)" />
+  <input id="vid" placeholder="Ссылка на клип (.mp4 или videovssylku.ru)" />
   <input id="pr" placeholder="Описание обложки для ИИ" />
   <button onclick="add()" id="pub">Опубликовать</button>
 </div>
@@ -47,7 +47,7 @@
 </div>
 <script>
   const cfg={
-    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь сюда свой Web API Key!
+    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь свой Web API Key!
     projectId: "music-777-b2c46",
     databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"
   };
@@ -66,21 +66,15 @@
 
   async function login(){
     const e=prompt("Введите Email:"),p=prompt("Введите Пароль:");if(!e||!p)return;
-    try{
-      await auth.signInWithEmailAndPassword(e,p);
-    }catch(err){
-      if(confirm("Аккаунт не найден. Создать новый профиль с этими данными?")){
-        try{
-          await auth.createUserWithEmailAndPassword(e,p);
-          alert("Успешно зарегистрировано!");
-        }catch(rErr){
-          alert(rErr.message);
-        }
+    try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
+      if(confirm("Аккаунт не найден. Создать новый профиль?")){
+        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно!");}catch(rErr){alert(rErr.message);}
       }
     }
   }
   
   async function add(){
+    if(!auth.currentUser) return alert("Пожалуйста, войдите в систему, чтобы загрузить песню!");
     const title=document.getElementById("t").value.trim(),lyrics=document.getElementById("ly").value.trim(),audioUrl=document.getElementById("aud").value.trim(),videoUrl=document.getElementById("vid").value.trim();
     if(!title||!lyrics||!audioUrl)return alert("Заполните поля!");
     const btn=document.getElementById("pub");btn.disabled=true;
@@ -102,7 +96,9 @@
           <div>
             <h3>${e(g.title)} ${admin?`<button onclick="del('songs','${id}')">🗑️</button>`:""}</h3>
             <p>${e(g.lyrics)}</p><audio controls src="${e(g.audioUrl)}"></audio>
-            ${g.videoUrl?`<video controls src="${e(g.videoUrl)}"></video>`:""}
+            ${g.videoUrl ? (g.videoUrl.includes("videovssylku.ru") ? 
+              `<iframe src="${e(g.videoUrl)}" style="height:300px;border-radius:8px;margin-top:10px;"></iframe>` : 
+              `<video controls src="${e(g.videoUrl)}" style="border-radius:8px;margin-top:10px;"></video>`) : ""}
             <a href="${e(g.audioUrl)}" download target="_blank" style="color:#6366f1;display:block;margin-top:5px;font-weight:bold;">📥 Скачать MP3</a>
           </div>
         </div>`).join("");
@@ -122,4 +118,16 @@
       const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
       const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
       const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
-      c.
+      c.innerHTML=`<h4 style="color:#fbbf24;">Рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
+        <div style="background:#0f172a;padding:10px;margin-bottom:10px;border-radius:6px;display:flex;justify-content:space-between;">
+          <div><strong>${e(r.author)} (${"⭐".repeat(r.rating||5)}):</strong><p>${e(r.text)}</p></div>
+          ${admin?`<button onclick="del('reviews','${id}')">🗑️</button>`:""}
+        </div>`).join("");
+    });
+  }
+
+  async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
+  function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
+</script>
+</body>
+</html>
