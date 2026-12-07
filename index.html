@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Музыкальный портал</title>
   <style>
     :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #6366f1; --accent-hover: #4f46e5; --danger: #ef4444; }
@@ -12,7 +11,7 @@
     .admin-badge { background: #10b981; color: #022c22; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; display: none; }
     .card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
     h2, h3 { margin-top: 0; }
-    input, textarea { width: 100%; padding: 10px; margin: 8px 0 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: var(--text); }
+    input, textarea, select { width: 100%; padding: 10px; margin: 8px 0 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: var(--text); }
     button { background: var(--accent); color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
     button:hover { background: var(--accent-hover); }
     button.secondary { background: #334155; }
@@ -20,11 +19,14 @@
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .song-item { display: grid; grid-template-columns: 140px 1fr; gap: 20px; border-bottom: 1px solid #334155; padding-bottom: 20px; margin-bottom: 20px; }
     .song-cover { width: 140px; height: 140px; object-fit: cover; border-radius: 10px; background: #0f172a; }
-    .lyrics { white-space: pre-wrap; background: #0f172a; padding: 12px; border-radius: 8px; font-size: 14px; color: #cbd5e1; max-height: 220px; overflow-y: auto; }
+    .lyrics { white-space: pre-wrap; background: #0f172a; padding: 12px; border-radius: 8px; font-size: 14px; color: #cbd5e1; max-height: 180px; overflow-y: auto; margin-bottom: 10px; }
     .review-item { background: #0f172a; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .preview-img { max-width: 140px; max-height: 140px; border-radius: 8px; display: none; margin-bottom: 10px; }
+    audio { width: 100%; margin-top: 10px; }
     @media (max-width: 600px) { .song-item { grid-template-columns: 1fr; } .song-cover { width: 100%; height: 200px; } }
   </style>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
 </head>
 <body>
 <header>
@@ -32,46 +34,59 @@
   <span id="adminBadge" class="admin-badge">Режим администратора</span>
 </header>
 <div class="card">
-  <h2>Добавить песню для всех</h2>
+  <h2>Добавить песню</h2>
   <label>Название песни</label>
   <input type="text" id="songTitle" placeholder="Например: Звезда по имени Солнце" />
   <label>Текст песни</label>
   <textarea id="songLyrics" rows="5" placeholder="Вставьте слова песни..."></textarea>
-  <label>Обложка (загрузите файл или сгенерируйте через ИИ)</label>
+  <label>Аудиофайл (.mp3)</label>
+  <input type="file" id="audioFile" accept="audio/*" style="margin-bottom: 14px;" />
+  <label>Обложка</label>
   <div class="row" style="margin-bottom: 10px;">
     <input type="file" id="coverFile" accept="image/*" style="width: auto; margin: 0;" />
-    <input type="text" id="aiPrompt" placeholder="Описание картинки для ИИ" style="flex: 1; margin: 0;" />
-    <button type="button" class="secondary" onclick="generateAICover()">✨ Создать через ИИ</button>
+    <input type="text" id="aiPrompt" placeholder="Описание для ИИ" style="flex: 1; margin: 0;" />
+    <button type="button" class="secondary" onclick="generateAICover()">✨ ИИ Обложка</button>
   </div>
-  <img id="coverPreview" class="preview-img" alt="Предпросмотр обложки" />
-  <button onclick="addSong()">Опубликовать песню</button>
+  <button id="pubBtn" onclick="addSong()">Опубликовать песню</button>
 </div>
 <div class="card">
   <h2>Все песни</h2>
   <div id="songsList">Загрузка песен...</div>
 </div>
 <div class="card">
-  <h2>Отзывы и пожелания</h2>
+  <h2>Отзывы и оценки</h2>
   <input type="text" id="reviewAuthor" placeholder="Ваше имя" />
-  <textarea id="reviewText" rows="3" placeholder="Напишите отзыв о странице..."></textarea>
+  <textarea id="reviewText" rows="3" placeholder="Напишите отзыв..."></textarea>
+  <label>Ваша оценка:</label>
+  <select id="reviewRating">
+    <option value="5">⭐⭐⭐⭐⭐ (5)</option>
+    <option value="4">⭐⭐⭐⭐ (4)</option>
+    <option value="3">⭐⭐⭐ (3)</option>
+    <option value="2">⭐⭐ (2)</option>
+    <option value="1">⭐ (1)</option>
+  </select>
   <button onclick="addReview()">Отправить отзыв</button>
   <div id="reviewsList" style="margin-top: 20px;">Загрузка отзывов...</div>
 </div>
 <script>
-  const DB_URL = "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app/";
+  const firebaseConfig = {
+    projectId: "music-777-b2c46",
+    databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app",
+    storageBucket: "music-777-b2c46.firebasestorage.app"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database(), storage = firebase.storage();
+
   const IP_API = "https://api.ipify.org?format=json";
   const AI_HOST = "https://image.pollinations.ai/prompt/";
   const ADMIN_IP_HASH = "e79056c2463f66865267a21d085d87e5979608f5900a08b4986d608256a411e1";
 
-  let isAdmin = false;
-  let currentCoverData = "";
+  let isAdmin = false, currentCoverData = "";
 
   async function checkAdmin() {
     try {
-      const res = await fetch(IP_API);
-      const data = await res.json();
-      const encoder = new TextEncoder();
-      const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(data.ip));
+      const res = await fetch(IP_API), data = await res.json();
+      const encoder = new TextEncoder(), hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(data.ip));
       const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
       if (hashHex === ADMIN_IP_HASH) {
         isAdmin = true;
@@ -96,7 +111,6 @@
         canvas.width = w; canvas.height = h;
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
         currentCoverData = canvas.toDataURL("image/jpeg", 0.8);
-        showPreview(currentCoverData);
       };
       img.src = event.target.result;
     };
@@ -104,93 +118,90 @@
   });
 
   function generateAICover() {
-    const promptText = document.getElementById("aiPrompt").value.trim() || document.getElementById("songTitle").value.trim() || "music album cover art";
-    const seed = Math.floor(Math.random() * 100000);
-    const url = AI_HOST + encodeURIComponent(promptText) + "?width=512&height=512&seed=" + seed + "&nologo=true";
-    currentCoverData = url;
-    showPreview(url);
-  }
-
-  function showPreview(src) {
-    const img = document.getElementById("coverPreview");
-    img.src = src; img.style.display = "block";
+    const promptText = document.getElementById("aiPrompt").value.trim() || document.getElementById("songTitle").value.trim() || "album cover";
+    currentCoverData = AI_HOST + encodeURIComponent(promptText) + "?width=512&height=512&seed=" + Math.floor(Math.random() * 100000) + "&nologo=true";
+    alert("ИИ Обложка сгенерирована!");
   }
 
   async function addSong() {
     const title = document.getElementById("songTitle").value.trim();
     const lyrics = document.getElementById("songLyrics").value.trim();
-    if (!title || !lyrics) return alert("Введите название и текст песни!");
-    const cover = currentCoverData || (AI_HOST + encodeURIComponent(title + " music cover") + "?width=512&height=512&nologo=true");
-    await fetch(DB_URL + "/songs.json", {
-      method: "POST",
-      body: JSON.stringify({ title, lyrics, cover, createdAt: Date.now() })
-    });
-    document.getElementById("songTitle").value = ""; document.getElementById("songLyrics").value = "";
-    document.getElementById("aiPrompt").value = ""; document.getElementById("coverPreview").style.display = "none";
-    currentCoverData = ""; loadSongs();
+    const audioFile = document.getElementById("audioFile").files[0];
+    if (!title || !lyrics || !audioFile) return alert("Заполните все поля и выберите MP3 файл!");
+
+    const pubBtn = document.getElementById("pubBtn");
+    pubBtn.disabled = true; pubBtn.innerText = "Загрузка аудио...";
+
+    try {
+      const audioRef = storage.ref().child("audio/" + Date.now() + "_" + audioFile.name);
+      const snapshot = await audioRef.put(audioFile);
+      const audioUrl = await snapshot.ref.getDownloadURL();
+      const cover = currentCoverData || (AI_HOST + encodeURIComponent(title + " music cover") + "?width=512&height=512&nologo=true");
+
+      await db.ref("songs").push({ title, lyrics, cover, audioUrl, createdAt: Date.now() });
+
+      document.getElementById("songTitle").value = ""; document.getElementById("songLyrics").value = "";
+      document.getElementById("audioFile").value = ""; document.getElementById("aiPrompt").value = "";
+      currentCoverData = ""; loadSongs();
+      alert("Песня успешно добавлена!");
+    } catch (e) {
+      alert("Ошибка при загрузке: " + e.message);
+    } finally {
+      pubBtn.disabled = false; pubBtn.innerText = "Опубликовать песню";
+    }
   }
 
-  async function loadSongs() {
-    const container = document.getElementById("songsList");
-    const res = await fetch(DB_URL + "/songs.json");
-    const data = await res.json();
-    if (!data) return container.innerHTML = "<p style='color:var(--muted)'>Пока нет ни одной песни.</p>";
-    container.innerHTML = Object.entries(data).reverse().map(([id, song]) => `
-      <div class="song-item">
-        <img class="song-cover" src="${escapeHtml(song.cover)}" alt="Обложка" />
-        <div>
-          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-            <h3 style="margin:0;">${escapeHtml(song.title)}</h3>
-            ${isAdmin ? `<div class="row">
-              <button class="secondary" style="padding:6px 10px; font-size:13px;" onclick="editSong('${id}')">✏️</button>
-              <button class="danger" onclick="deleteItem('songs', '${id}')">🗑️</button>
-            </div>` : ""}
+  function loadSongs() {
+    db.ref("songs").once("value", (snapshot) => {
+      const container = document.getElementById("songsList"), data = snapshot.val();
+      if (!data) return container.innerHTML = "<p style='color:var(--muted)'>Песен пока нет.</p>";
+      container.innerHTML = Object.entries(data).reverse().map(([id, song]) => `
+        <div class="song-item">
+          <img class="song-cover" src="${escapeHtml(song.cover)}" />
+          <div>
+            <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+              <h3 style="margin:0;">${escapeHtml(song.title)}</h3>
+              ${isAdmin ? `<button class="danger" onclick="deleteItem('songs', '${id}')">🗑️</button>` : ""}
+            </div>
+            <div class="lyrics">${escapeHtml(song.lyrics)}</div>
+            <audio controls src="${escapeHtml(song.audioUrl)}"></audio>
+            <a href="${escapeHtml(song.audioUrl)}" download target="_blank" style="display:inline-block; margin-top:10px; color:var(--accent); font-weight:bold; text-decoration:none;">📥 Скачать песню</a>
           </div>
-          <div class="lyrics">${escapeHtml(song.lyrics)}</div>
         </div>
-      </div>
-    `).join("");
-  }
-
-  async function editSong(id) {
-    const res = await fetch(`${DB_URL}/songs/${id}.json`);
-    const song = await res.json();
-    const newTitle = prompt("Новое название:", song.title); if (newTitle === null) return;
-    const newLyrics = prompt("Новый текст:", song.lyrics); if (newLyrics === null) return;
-    await fetch(`${DB_URL}/songs/${id}.json`, {
-      method: "PATCH",
-      body: JSON.stringify({ title: newTitle.trim(), lyrics: newLyrics.trim() })
+      `).join("");
     });
-    loadSongs();
   }
 
   async function addReview() {
     const author = document.getElementById("reviewAuthor").value.trim() || "Аноним";
     const text = document.getElementById("reviewText").value.trim();
+    const rating = parseInt(document.getElementById("reviewRating").value);
     if (!text) return alert("Напишите текст отзыва!");
-    await fetch(DB_URL + "/reviews.json", {
-      method: "POST",
-      body: JSON.stringify({ author, text, createdAt: Date.now() })
-    });
+    await db.ref("reviews").push({ author, text, rating, createdAt: Date.now() });
     document.getElementById("reviewText").value = ""; loadReviews();
   }
 
-  async function loadReviews() {
-    const container = document.getElementById("reviewsList");
-    const res = await fetch(DB_URL + "/reviews.json");
-    const data = await res.json();
-    if (!data) return container.innerHTML = "<p style='color:var(--muted)'>Отзывов пока нет.</p>";
-    container.innerHTML = Object.entries(data).reverse().map(([id, r]) => `
-      <div class="review-item">
-        <div><strong>${escapeHtml(r.author)}:</strong><p style="margin:4px 0 0 0;">${escapeHtml(r.text)}</p></div>
-        ${isAdmin ? `<button class="danger" onclick="deleteItem('reviews', '${id}')">🗑️</button>` : ""}
-      </div>
-    `).join("");
+  function loadReviews() {
+    db.ref("reviews").once("value", (snapshot) => {
+      const container = document.getElementById("reviewsList"), data = snapshot.val();
+      if (!data) return container.innerHTML = "<p style='color:var(--muted)'>Отзывов пока нет.</p>";
+      const entries = Object.entries(data).reverse();
+      const ratings = entries.map(([_, r]) => r.rating).filter(Boolean);
+      const avg = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : "5.0";
+
+      container.innerHTML = `<h3 style="color:#fbbf24; margin-bottom:15px;">Средняя оценка: ⭐ ${avg} / 5</h3>` + 
+        entries.map(([id, r]) => `
+          <div class="review-item">
+            <div><strong>${escapeHtml(r.author)} (${"⭐".repeat(r.rating || 5)}):</strong><p style="margin:4px 0 0 0;">${escapeHtml(r.text)}</p></div>
+            ${isAdmin ? `<button class="danger" onclick="deleteItem('reviews', '${id}')">🗑️</button>` : ""}
+          </div>
+        `).join("");
+    });
   }
 
   async function deleteItem(path, id) {
-    if (!confirm("Удалить этот элемент?")) return;
-    await fetch(`${DB_URL}/${path}/${id}.json`, { method: "DELETE" });
+    if (!confirm("Удалить?")) return;
+    await db.ref(path + "/" + id).remove();
     path === "songs" ? loadSongs() : loadReviews();
   }
 
