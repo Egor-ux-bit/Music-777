@@ -1,215 +1,115 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html>
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Музыкальный портал</title>
+  <meta charset="UTF-8"><title>Музыкальный портал</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #6366f1; --accent-hover: #4f46e5; --danger: #ef4444; }
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; max-width: 900px; margin-inline: auto; }
-    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 15px; margin-bottom: 25px; }
-    .admin-badge { background: #10b981; color: #022c22; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: bold; display: none; }
-    .card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-    h2, h3 { margin-top: 0; }
-    input, textarea, select { width: 100%; padding: 10px; margin: 8px 0 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: var(--text); }
-    button { background: var(--accent); color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    button:hover { background: var(--accent-hover); }
-    button.secondary { background: #334155; }
-    button.danger { background: var(--danger); padding: 6px 12px; font-size: 13px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .song-item { display: grid; grid-template-columns: 140px 1fr; gap: 20px; border-bottom: 1px solid #334155; padding-bottom: 20px; margin-bottom: 20px; }
-    .song-cover { width: 140px; height: 140px; object-fit: cover; border-radius: 10px; background: #0f172a; }
-    .lyrics { white-space: pre-wrap; background: #0f172a; padding: 12px; border-radius: 8px; font-size: 14px; color: #cbd5e1; max-height: 180px; overflow-y: auto; margin-bottom: 10px; }
-    .review-item { background: #0f172a; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    audio { width: 100%; margin-top: 10px; }
-    @media (max-width: 600px) { .song-item { grid-template-columns: 1fr; } .song-cover { width: 100%; height: 200px; } }
+    body{background:#0f172a;color:#f8fafc;font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;}
+    .card{background:#1e293b;padding:15px;border-radius:10px;margin-bottom:15px;}
+    input,textarea,select{width:100%;padding:8px;margin:5px 0 10px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;}
+    button{background:#6366f1;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;}
+    .song{display:grid;grid-template-columns:100px 1fr;gap:15px;border-bottom:1px solid #334155;padding:10px 0;}
+    .cov{width:100px;height:100px;object-fit:cover;border-radius:8px;}
+    audio,video{width:100%;margin-top:5px;}
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
-<body>
-<header>
-  <h1>🎵 Народный песенник</h1>
-  <span id="adminBadge" class="admin-badge">Режим администратора</span>
-</header>
-<div class="card">
-  <h2>Добавить песню</h2>
-  <label>Название песни</label>
-  <input type="text" id="songTitle" placeholder="Например: Звезда по имени Солнце" />
-  <label>Текст песни</label>
-  <textarea id="songLyrics" rows="5" placeholder="Вставьте слова песни..."></textarea>
-  <label>Аудиофайл (.mp3)</label>
-  <input type="file" id="audioFile" accept="audio/*" style="margin-bottom: 14px;" />
-  <label>Обложка</label>
-  <div class="row" style="margin-bottom: 10px;">
-    <input type="file" id="coverFile" accept="image/*" style="width: auto; margin: 0;" />
-    <input type="text" id="aiPrompt" placeholder="Описание для ИИ" style="flex: 1; margin: 0;" />
-    <button type="button" class="secondary" onclick="generateAICover()">✨ ИИ Обложка</button>
+<body id="b">
+<header style="display:flex;justify-content:space-between;align-items:center;">
+  <h1>🎵 Песенник</h1>
+  <div>
+    <button onclick="login()" id="li">Админ</button>
+    <button onclick="auth.signOut()" id="lo" style="display:none;">Выйти</button>
   </div>
-  <button id="pubBtn" onclick="addSong()">Опубликовать песню</button>
+</header>
+<div id="ap" class="card" style="display:none;">
+  <h3>Управление</h3>
+  <button onclick="db.ref('maint').set(!maint)">Переключить 403 (Блокировка)</button>
 </div>
 <div class="card">
-  <h2>Все песни</h2>
-  <div id="songsList">Загрузка песен...</div>
+  <h2>Добавить</h2>
+  <input id="t" placeholder="Название" /><textarea id="ly" placeholder="Текст песни"></textarea>
+  <label>Аудио (.mp3)</label><input type="file" id="aud" accept="audio/*" />
+  <label>Видео (.mp4, опция)</label><input type="file" id="vid" accept="video/*" />
+  <input id="pr" placeholder="ИИ Обложка (описание)" />
+  <button onclick="add()" id="pub">Опубликовать</button>
 </div>
+<div class="card"><h2>Песни</h2><div id="sl"></div></div>
 <div class="card">
-  <h2>Отзывы и оценки</h2>
-  <input type="text" id="reviewAuthor" placeholder="Ваше имя" />
-  <textarea id="reviewText" rows="3" placeholder="Напишите отзыв..."></textarea>
-  <label>Ваша оценка:</label>
-  <select id="reviewRating">
-    <option value="5">⭐⭐⭐⭐⭐ (5)</option>
-    <option value="4">⭐⭐⭐⭐ (4)</option>
-    <option value="3">⭐⭐⭐ (3)</option>
-    <option value="2">⭐⭐ (2)</option>
-    <option value="1">⭐ (1)</option>
-  </select>
-  <button onclick="addReview()">Отправить отзыв</button>
-  <div id="reviewsList" style="margin-top: 20px;">Загрузка отзывов...</div>
+  <h2>Отзывы</h2>
+  <input id="auth" placeholder="Имя" /><textarea id="rt" placeholder="Текст"></textarea>
+  <select id="sr"><option value="5">⭐⭐⭐⭐⭐</option><option value="4">⭐⭐⭐⭐</option><option value="3">⭐⭐⭐</option><option value="2">⭐⭐</option><option value="1">⭐</option></select>
+  <button onclick="addR()">Отправить</button>
+  <div id="rl" style="margin-top:15px;"></div>
 </div>
 <script>
-  const firebaseConfig = {
-    projectId: "music-777-b2c46",
-    databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app",
-    storageBucket: "music-777-b2c46.firebasestorage.app"
-  };
-  firebase.initializeApp(firebaseConfig);
-  const db = firebase.database(), storage = firebase.storage();
+  const cfg={projectId:"music-777-b2c46",databaseURL:"https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app",storageBucket:"music-777-b2c46.firebasestorage.app"};
+  firebase.initializeApp(cfg);
+  const db=firebase.database(),storage=firebase.storage(),auth=firebase.auth();
+  let admin=false,maint=false;
 
-  const IP_API = "https://api.ipify.org?format=json";
-  const AI_HOST = "https://image.pollinations.ai/prompt/";
-  const ADMIN_IP_HASH = "e79056c2463f66865267a21d085d87e5979608f5900a08b4986d608256a411e1";
-
-  let isAdmin = false, currentCoverData = "";
-
-  async function checkAdmin() {
-    try {
-      const res = await fetch(IP_API), data = await res.json();
-      const encoder = new TextEncoder(), hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(data.ip));
-      const hashHex = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-      if (hashHex === ADMIN_IP_HASH) {
-        isAdmin = true;
-        document.getElementById("adminBadge").style.display = "inline-block";
-      }
-    } catch (e) { console.error(e); }
-    loadSongs(); loadReviews();
-  }
-
-  document.getElementById("coverFile").addEventListener("change", function(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(event) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement("canvas");
-        const maxSize = 400;
-        let w = img.width, h = img.height;
-        if (w > h && w > maxSize) { h *= maxSize / w; w = maxSize; }
-        else if (h > maxSize) { w *= maxSize / h; h = maxSize; }
-        canvas.width = w; canvas.height = h;
-        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        currentCoverData = canvas.toDataURL("image/jpeg", 0.8);
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
+  db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)document.getElementById("b").innerHTML="<h1>403 Forbidden</h1><p>Сайт временно закрыт.</p>";});
+  auth.onAuthStateChanged(u=>{
+    admin=!!u;
+    document.getElementById("li").style.display=admin?"none":"block";
+    document.getElementById("lo").style.display=admin?"block":"none";
+    document.getElementById("ap").style.display=admin?"block":"none";
+    loadS();loadR();
   });
 
-  function generateAICover() {
-    const promptText = document.getElementById("aiPrompt").value.trim() || document.getElementById("songTitle").value.trim() || "album cover";
-    currentCoverData = AI_HOST + encodeURIComponent(promptText) + "?width=512&height=512&seed=" + Math.floor(Math.random() * 100000) + "&nologo=true";
-    alert("ИИ Обложка сгенерирована!");
+  async function login(){const e=prompt("Email:"),p=prompt("Пароль:");if(e&&p)try{await auth.signInWithEmailAndPassword(e,p);}catch(err){alert(err.message);}}
+  async function add(){
+    const title=document.getElementById("t").value,lyrics=document.getElementById("ly").value,aFile=document.getElementById("aud").files[0],vFile=document.getElementById("vid").files[0];
+    if(!title||!lyrics||!aFile)return alert("Заполните поля!");
+    const btn=document.getElementById("pub");btn.disabled=true;btn.innerText="Загрузка...";
+    try{
+      const aSnap=await storage.ref("audio/"+Date.now()).put(aFile),audioUrl=await aSnap.ref.getDownloadURL();
+      let videoUrl="";if(vFile){const vSnap=await storage.ref("video/"+Date.now()).put(vFile);videoUrl=await vSnap.ref.getDownloadURL();}
+      const cover="https://image.pollinations.ai/prompt/"+encodeURIComponent(document.getElementById("pr").value||(title+" cover"))+"?width=400&nologo=true";
+      await db.ref("songs").push({title,lyrics,cover,audioUrl,videoUrl});
+      loadS();alert("Успешно!");
+    }catch(e){alert(e.message);}
+    btn.disabled=false;btn.innerText="Опубликовать";
   }
 
-  async function addSong() {
-    const title = document.getElementById("songTitle").value.trim();
-    const lyrics = document.getElementById("songLyrics").value.trim();
-    const audioFile = document.getElementById("audioFile").files[0];
-    if (!title || !lyrics || !audioFile) return alert("Заполните все поля и выберите MP3 файл!");
-
-    const pubBtn = document.getElementById("pubBtn");
-    pubBtn.disabled = true; pubBtn.innerText = "Загрузка аудио...";
-
-    try {
-      const audioRef = storage.ref().child("audio/" + Date.now() + "_" + audioFile.name);
-      const snapshot = await audioRef.put(audioFile);
-      const audioUrl = await snapshot.ref.getDownloadURL();
-      const cover = currentCoverData || (AI_HOST + encodeURIComponent(title + " music cover") + "?width=512&height=512&nologo=true");
-
-      await db.ref("songs").push({ title, lyrics, cover, audioUrl, createdAt: Date.now() });
-
-      document.getElementById("songTitle").value = ""; document.getElementById("songLyrics").value = "";
-      document.getElementById("audioFile").value = ""; document.getElementById("aiPrompt").value = "";
-      currentCoverData = ""; loadSongs();
-      alert("Песня успешно добавлена!");
-    } catch (e) {
-      alert("Ошибка при загрузке: " + e.message);
-    } finally {
-      pubBtn.disabled = false; pubBtn.innerText = "Опубликовать песню";
-    }
-  }
-
-  function loadSongs() {
-    db.ref("songs").once("value", (snapshot) => {
-      const container = document.getElementById("songsList"), data = snapshot.val();
-      if (!data) return container.innerHTML = "<p style='color:var(--muted)'>Песен пока нет.</p>";
-      container.innerHTML = Object.entries(data).reverse().map(([id, song]) => `
-        <div class="song-item">
-          <img class="song-cover" src="${escapeHtml(song.cover)}" />
+  function loadS(){
+    db.ref("songs").once("value",s=>{
+      const d=s.val(),c=document.getElementById("sl");if(!d)return c.innerHTML="Нет песен.";
+      c.innerHTML=Object.entries(d).reverse().map(([id,g])=>`
+        <div class="song">
+          <img class="cov" src="${e(g.cover)}"/>
           <div>
-            <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-              <h3 style="margin:0;">${escapeHtml(song.title)}</h3>
-              ${isAdmin ? `<button class="danger" onclick="deleteItem('songs', '${id}')">🗑️</button>` : ""}
-            </div>
-            <div class="lyrics">${escapeHtml(song.lyrics)}</div>
-            <audio controls src="${escapeHtml(song.audioUrl)}"></audio>
-            <a href="${escapeHtml(song.audioUrl)}" download target="_blank" style="display:inline-block; margin-top:10px; color:var(--accent); font-weight:bold; text-decoration:none;">📥 Скачать песню</a>
+            <h3>${e(g.title)} ${admin?`<button onclick="del('songs','${id}')">🗑️</button>`:""}</h3>
+            <p>${e(g.lyrics)}</p><audio controls src="${e(g.audioUrl)}"></audio>
+            ${g.videoUrl?`<video controls src="${e(g.videoUrl)}"></video>`:""}
+            <a href="${e(g.audioUrl)}" download target="_blank" style="color:#6366f1;display:block;margin-top:5px;font-weight:bold;">📥 Скачать MP3</a>
           </div>
-        </div>
-      `).join("");
+        </div>`).join("");
     });
   }
 
-  async function addReview() {
-    const author = document.getElementById("reviewAuthor").value.trim() || "Аноним";
-    const text = document.getElementById("reviewText").value.trim();
-    const rating = parseInt(document.getElementById("reviewRating").value);
-    if (!text) return alert("Напишите текст отзыва!");
-    await db.ref("reviews").push({ author, text, rating, createdAt: Date.now() });
-    document.getElementById("reviewText").value = ""; loadReviews();
+  async function addR(){
+    const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
+    if(!t)return alert("Напишите отзыв!");await db.ref("reviews").push({author:a,text:t,rating:r});loadR();
   }
 
-  function loadReviews() {
-    db.ref("reviews").once("value", (snapshot) => {
-      const container = document.getElementById("reviewsList"), data = snapshot.val();
-      if (!data) return container.innerHTML = "<p style='color:var(--muted)'>Отзывов пока нет.</p>";
-      const entries = Object.entries(data).reverse();
-      const ratings = entries.map(([_, r]) => r.rating).filter(Boolean);
-      const avg = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : "5.0";
-
-      container.innerHTML = `<h3 style="color:#fbbf24; margin-bottom:15px;">Средняя оценка: ⭐ ${avg} / 5</h3>` + 
-        entries.map(([id, r]) => `
-          <div class="review-item">
-            <div><strong>${escapeHtml(r.author)} (${"⭐".repeat(r.rating || 5)}):</strong><p style="margin:4px 0 0 0;">${escapeHtml(r.text)}</p></div>
-            ${isAdmin ? `<button class="danger" onclick="deleteItem('reviews', '${id}')">🗑️</button>` : ""}
-          </div>
-        `).join("");
+  function loadR(){
+    db.ref("reviews").once("value",s=>{
+      const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
+      const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
+      const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
+      c.innerHTML=`<h4 style="color:#fbbf24;">Средний рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
+        <div style="background:#0f172a;padding:10px;margin-bottom:10px;border-radius:6px;display:flex;justify-content:space-between;">
+          <div><strong>${e(r.author)} (${"⭐".repeat(r.rating||5)}):</strong><p>${e(r.text)}</p></div>
+          ${admin?`<button onclick="del('reviews','${id}')">🗑️</button>`:""}
+        </div>`).join("");
     });
   }
 
-  async function deleteItem(path, id) {
-    if (!confirm("Удалить?")) return;
-    await db.ref(path + "/" + id).remove();
-    path === "songs" ? loadSongs() : loadReviews();
-  }
-
-  function escapeHtml(str) {
-    return str ? str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : "";
-  }
-
-  checkAdmin();
+  async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
+  function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
 </script>
 </body>
 </html>
