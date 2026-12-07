@@ -31,8 +31,8 @@
 <div class="card">
   <h2>Добавить песню</h2>
   <input id="t" placeholder="Название песни" /><textarea id="ly" placeholder="Текст песни"></textarea>
-  <input id="aud" placeholder="Прямая интернет-ссылка на MP3 файл" />
-  <input id="vid" placeholder="Прямая интернет-ссылка на MP4 видео (опция)" />
+  <input id="aud" placeholder="Прямая ссылка на MP3 файл" />
+  <input id="vid" placeholder="Прямая ссылка на MP4 видео (опция)" />
   <input id="pr" placeholder="Описание обложки для ИИ" />
   <button onclick="add()" id="pub">Опубликовать</button>
 </div>
@@ -66,9 +66,16 @@
 
   async function login(){
     const e=prompt("Введите Email:"),p=prompt("Введите Пароль:");if(!e||!p)return;
-    try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
-      if(confirm("Аккаунт не найден. Создать новый профиль?")){
-        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно!");}catch(rErr){alert(rErr.message);}
+    try{
+      await auth.signInWithEmailAndPassword(e,p);
+    }catch(err){
+      if(confirm("Аккаунт не найден. Создать новый профиль с этими данными?")){
+        try{
+          await auth.createUserWithEmailAndPassword(e,p);
+          alert("Успешно зарегистрировано!");
+        }catch(rErr){
+          alert(rErr.message);
+        }
       }
     }
   }
@@ -103,4 +110,16 @@
   }
 
   async function addR(){
-    const a=
+    const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
+    if(!t)return alert("Напишите отзыв!");
+    if(!grecaptcha.getResponse())return alert("Подтвердите, что вы не робот!");
+    await db.ref("reviews").push({author:a,text:t,rating:r});
+    document.getElementById("rt").value="";grecaptcha.reset();loadR();
+  }
+
+  function loadR(){
+    db.ref("reviews").once("value",s=>{
+      const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
+      const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
+      const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
+      c.
