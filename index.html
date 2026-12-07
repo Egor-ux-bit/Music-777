@@ -57,7 +57,7 @@
 
   db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)document.getElementById("b").innerHTML="<h1>403 Forbidden</h1><p>Сайт временно закрыт.</p>";});
   auth.onAuthStateChanged(u=>{
-    admin=u&&u.email==="egor-admin@music777.ru"; // ⚠️ ЗАМЕНИ НА СВОЮ ПОЧТУ АДМИНА!
+    admin=u&&u.email==="kalesegor@yandex.ru"; // ⚠️ ЗАМЕНИ НА СВОЮ ПОЧТУ АДМИНА!
     document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
     document.getElementById("lo").style.display=u?"block":"none";
     document.getElementById("ap").style.display=admin?"block":"none";
