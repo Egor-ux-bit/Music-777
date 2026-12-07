@@ -47,7 +47,7 @@
 </div>
 <script>
   const cfg={
-    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь свой Web API Key!
+    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь сюда свой Web API Key!
     projectId: "music-777-b2c46",
     databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"
   };
@@ -73,7 +73,7 @@
   });
 
   auth.onAuthStateChanged(u=>{
-    admin=u&&u.email==="kalesegor@yandex.ru"; // ⚠️ ЗАМЕНИ НА СВОЮ ПОЧТУ АДМИНА!
+    admin=u&&u.email==="kalesegor@yandex.ru"; // ⚠️ Твоя почта уже вписана!
     document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
     document.getElementById("lo").style.display=u?"block":"none";
     document.getElementById("ap").style.display=admin?"block":"none";
@@ -84,7 +84,7 @@
     const e=prompt("Введите Email:"),p=prompt("Введите Пароль:");if(!e||!p)return;
     try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
       if(confirm("Аккаунт не найден. Создать новый профиль?")){
-        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно!");}catch(rErr){alert(rErr.message);}
+        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно зарегистрировано!");}catch(rErr){alert(rErr.message);}
       }
     }
   }
@@ -107,4 +107,43 @@
     db.ref("songs").once("value",s=>{
       const d=s.val(),c=document.getElementById("sl");if(!d)return c.innerHTML="Нет песен.";
       c.innerHTML=Object.entries(d).reverse().map(([id,g])=>`
-        <div class="
+        <div class="song">
+          <img class="cov" src="${e(g.cover)}"/>
+          <div>
+            <h3>${e(g.title)} ${admin?`<button onclick="del('songs','${id}')">🗑️</button>`:""}</h3>
+            <p>${e(g.lyrics)}</p><audio controls src="${e(g.audioUrl)}"></audio>
+            ${g.videoUrl ? (g.videoUrl.includes("videovssylku.ru") ? 
+              `<iframe src="${e(g.videoUrl)}" style="height:300px;border-radius:8px;margin-top:10px;"></iframe>` : 
+              `<video controls src="${e(g.videoUrl)}" style="border-radius:8px;margin-top:10px;"></video>`) : ""}
+            <a href="${e(g.audioUrl)}" download target="_blank" style="color:#6366f1;display:block;margin-top:5px;font-weight:bold;">📥 Скачать MP3</a>
+          </div>
+        </div>`).join("");
+    });
+  }
+
+  async function addR(){
+    const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
+    if(!t)return alert("Напишите отзыв!");
+    if(!grecaptcha.getResponse())return alert("Подтвердите, что вы не робот!");
+    await db.ref("reviews").push({author:a,text:t,rating:r});
+    document.getElementById("rt").value="";grecaptcha.reset();loadR();
+  }
+
+  function loadR(){
+    db.ref("reviews").once("value",s=>{
+      const d=s.val(),c=document.getElementById("rl");if(!d)return c.innerHTML="Нет отзывов.";
+      const entries=Object.entries(d).reverse(),ratings=entries.map(x=>x[1].rating).filter(Boolean);
+      const avg=ratings.length?(ratings.reduce((x,y)=>x+y,0)/ratings.length).toFixed(1):"5.0";
+      c.innerHTML=`<h4 style="color:#fbbf24;">Рейтинг: ⭐ ${avg} / 5</h4>`+entries.map(([id,r])=>`
+        <div style="background:#0f172a;padding:10px;margin-bottom:10px;border-radius:6px;display:flex;justify-content:space-between;">
+          <div><strong>${e(r.author)} (${"⭐".repeat(r.rating||5)}):</strong><p>${e(r.text)}</p></div>
+          ${admin?`<button onclick="del('reviews','${id}')">🗑️</button>`:""}
+        </div>`).join("");
+    });
+  }
+
+  async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
+  function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
+</script>
+</body>
+</html>
