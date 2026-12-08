@@ -11,56 +11,31 @@
     .cov{width:100px;height:100px;object-fit:cover;border-radius:8px;}
     audio,video,iframe{width:100%;margin-top:5px;border:none;}
   </style>
-  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body id="b">
+<!-- Фейковое окно капчи -->
+<div id="fakeCaptcha" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#0f172a;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:9999999;padding:20px;box-sizing:border-box;">
+  <div class="card" style="max-width:400px;width:100%;text-align:center;border:1px solid #334155;">
+    <h3 style="margin-top:0;">Защита от вредоносных ботов</h3>
+    <p style="color:var(--muted);font-size:14px;">Этот сайт использует систему защиты от ботов и автоматических спам-атак.</p>
+    <p style="font-size:16px;">Ваш IP-адрес: <strong id="userIpSpan" style="color:#6366f1;">Определение...</strong></p>
+    <div style="background:#1e293b;padding:15px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:15px;margin-top:20px;border:1px solid #334155;">
+      <input type="checkbox" id="humanCheck" onchange="verifyHuman()" style="width:24px;height:24px;margin:0;cursor:pointer;" />
+      <label for="humanCheck" style="cursor:pointer;font-weight:bold;user-select:none;">Я человек</label>
+    </div>
+  </div>
+</div>
+
 <header style="display:flex;justify-content:space-between;align-items:center;">
   <h1>🎵 Песенник</h1>
-  <div>
-    <button onclick="login()" id="li">Войти / Регистрация</button>
-    <button onclick="auth.signOut()" id="lo" style="display:none;">Выйти</button>
-  </div>
+  <span id="adminBadge" style="background:#10b981;color:#022c22;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:bold;display:none;">Режим администратора</span>
 </header>
-  db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)err("Сайт закрыт на техническое обслуживание.");});
-  
-  function err(t){
-    document.body.innerHTML=`<div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#ffffff;color:#000000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999999;font-family:sans-serif;padding:20px;box-sizing:border-box;text-align:center;"><div style="max-width:500px;width:100%;"><h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;">403 Forbidden</h1><hr style="border:0;border-top:1px solid #000000;margin:15px 0;"><p style="font-size:18px;margin:0;font-family:serif;font-style:italic;">nginx</p><p style="color:#ef4444;margin-top:15px;font-weight:bold;">${t}</p></div></div>`;
-  }
-
-  auth.onAuthStateChanged(async u=>{
-    admin=u&&u.email==="kalesegor@yandex.ru"; // Твоя почта админа
-    document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
-    document.getElementById("lo").style.display=u?"block":"none";
-    document.getElementById("ap").style.display=admin?"block":"none";
-    if(u){
-      try{
-        const r=await fetch(IP_API),d=await r.json(),ip=d.ip;
-        const b=await db.ref("banned/"+u.uid).once("value");
-        if(b.val()&&!admin)return err("Доступ к вашему аккаунту заблокирован администратором.");
-        await db.ref("users/"+u.uid).set({email:u.email,ip,active:Date.now()});
-      }catch(e){console.error(e);}
-    }
-    loadS();loadR();if(admin)loadU();
-  });
-
-  function loadU(){
-    db.ref("users").on("value",s=>{
-      const users=s.val(),c=document.getElementById("ut");if(!users)return c.innerHTML="Нет пользователей.";
-      db.ref("banned").once("value",bs=>{
-        const banned=bs.val()||{};
-        c.innerHTML="<tr><th>Email</th><th>IP</th><th>Действие</th></tr>"+Object.entries(users).map(([uid,u])=>`
-          <tr style="border-bottom:1px solid #334155;">
-            <td>${e(u.email)}</td><td>${e(u.ip)}</td>
-            <td>${uid!==auth.currentUser.uid?`<button class="danger" style="padding:4px 8px;font-size:12px;" onclick="ban('${uid}',${!!banned[uid]})">${banned[uid]?"Разбан":"Бан"}</button>`:"Вы (Админ)"}</td>
-          </tr>`).join("");
-      });
-    });
-  }
-  async function ban(uid,b){if(confirm(b?"Разбанить пользователя?":"Заблокировать пользователя?"))await db.ref("banned/"+uid).set(b?null:true);}
-
+<div id="ap" class="card" style="display:none;">
+  <h3>Управление</h3>
+  <button onclick="db.ref('maint').set(!maint)">Переключить 403 (Блокировка)</button>
+</div>
 <div class="card">
   <h2>Добавить песню</h2>
   <input id="t" placeholder="Название песни" /><textarea id="ly" placeholder="Текст песни"></textarea>
@@ -74,19 +49,19 @@
   <h2>Отзывы</h2>
   <input id="auth" placeholder="Имя" /><textarea id="rt" placeholder="Текст"></textarea>
   <select id="sr"><option value="5">⭐⭐⭐⭐⭐</option><option value="4">⭐⭐⭐⭐</option><option value="3">⭐⭐⭐</option><option value="2">⭐⭐</option><option value="1">⭐</option></select>
-  <div class="g-recaptcha" data-sitekey="6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI" style="margin-bottom:10px;"></div>
   <button onclick="addR()">Отправить</button>
   <div id="rl" style="margin-top:15px;"></div>
 </div>
 <script>
   const cfg={
-    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Вставь сюда свой Web API Key!
+    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Впиши сюда свой Web API Key!
     projectId: "music-777-b2c46",
     databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"
   };
   firebase.initializeApp(cfg);
-  const db=firebase.database(),auth=firebase.auth();
-  let admin=false,maint=false;
+  const db=firebase.database();
+  const IP_API = "https://api.ipify.org?format=json";
+  let admin=false,maint=false,detectedIP="";
 
   db.ref("maint").on("value",s=>{
     maint=s.val();
@@ -95,7 +70,7 @@
       document.body.innerHTML=`
         <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#ffffff;color:#000000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999999;font-family:sans-serif;padding:20px;box-sizing:border-box;">
           <div style="text-align:center;max-width:500px;width:100%;">
-            <h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;font-family:sans-serif;">403 Forbidden</h1>
+            <h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;">403 Forbidden</h1>
             <hr style="border:0;border-top:1px solid #000000;margin:15px 0;">
             <p style="font-size:18px;margin:0;font-family:serif;font-style:italic;">nginx</p>
           </div>
@@ -105,25 +80,27 @@
     }
   });
 
-  auth.onAuthStateChanged(u=>{
-    admin=u&&u.email==="kalesegor@yandex.ru"; // ⚠️ Твоя почта уже вписана!
-    document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
-    document.getElementById("lo").style.display=u?"block":"none";
-    document.getElementById("ap").style.display=admin?"block":"none";
-    loadS();loadR();
-  });
-
-  async function login(){
-    const e=prompt("Введите Email:"),p=prompt("Введите Пароль:");if(!e||!p)return;
-    try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
-      if(confirm("Аккаунт не найден. Создать новый профиль?")){
-        try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно зарегистрировано!");}catch(rErr){alert(rErr.message);}
+  async function checkAdmin() {
+    try {
+      const res = await fetch(IP_API), data = await res.json();
+      detectedIP = data.ip;
+      document.getElementById("userIpSpan").innerText = detectedIP;
+      if (detectedIP === "178.218.117.127") {
+        admin = true;
+        document.getElementById("adminBadge").style.display = "inline-block";
+        document.getElementById("ap").style.display = "block";
       }
+    } catch (e) { document.getElementById("userIpSpan").innerText = "Ошибка определения IP"; }
+    loadS(); loadR();
+  }
+
+  function verifyHuman() {
+    if (document.getElementById("humanCheck").checked) {
+      setTimeout(() => { document.getElementById("fakeCaptcha").style.display = "none"; }, 800);
     }
   }
-  
+
   async function add(){
-    if(!auth.currentUser) return alert("Войдите в систему, чтобы добавить песню!");
     const title=document.getElementById("t").value.trim(),lyrics=document.getElementById("ly").value.trim(),audioUrl=document.getElementById("aud").value.trim(),videoUrl=document.getElementById("vid").value.trim();
     if(!title||!lyrics||!audioUrl)return alert("Заполните поля!");
     const btn=document.getElementById("pub");btn.disabled=true;
@@ -157,9 +134,8 @@
   async function addR(){
     const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
     if(!t)return alert("Напишите отзыв!");
-    if(!grecaptcha.getResponse())return alert("Подтвердите, что вы не робот!");
     await db.ref("reviews").push({author:a,text:t,rating:r});
-    document.getElementById("rt").value="";grecaptcha.reset();loadR();
+    document.getElementById("rt").value="";loadR();
   }
 
   function loadR(){
@@ -177,6 +153,8 @@
 
   async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
   function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
+
+  checkAdmin();
 </script>
 </body>
 </html>
