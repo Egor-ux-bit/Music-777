@@ -24,10 +24,43 @@
     <button onclick="auth.signOut()" id="lo" style="display:none;">Выйти</button>
   </div>
 </header>
-<div id="ap" class="card" style="display:none;">
-  <h3>Управление</h3>
-  <button onclick="db.ref('maint').set(!maint)">Переключить 403 (Блокировка)</button>
-</div>
+  db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)err("Сайт закрыт на техническое обслуживание.");});
+  
+  function err(t){
+    document.body.innerHTML=`<div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#ffffff;color:#000000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999999;font-family:sans-serif;padding:20px;box-sizing:border-box;text-align:center;"><div style="max-width:500px;width:100%;"><h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;">403 Forbidden</h1><hr style="border:0;border-top:1px solid #000000;margin:15px 0;"><p style="font-size:18px;margin:0;font-family:serif;font-style:italic;">nginx</p><p style="color:#ef4444;margin-top:15px;font-weight:bold;">${t}</p></div></div>`;
+  }
+
+  auth.onAuthStateChanged(async u=>{
+    admin=u&&u.email==="kalesegor@yandex.ru"; // Твоя почта админа
+    document.getElementById("li").style.display=admin?"none":(!u?"block":"none");
+    document.getElementById("lo").style.display=u?"block":"none";
+    document.getElementById("ap").style.display=admin?"block":"none";
+    if(u){
+      try{
+        const r=await fetch(IP_API),d=await r.json(),ip=d.ip;
+        const b=await db.ref("banned/"+u.uid).once("value");
+        if(b.val()&&!admin)return err("Доступ к вашему аккаунту заблокирован администратором.");
+        await db.ref("users/"+u.uid).set({email:u.email,ip,active:Date.now()});
+      }catch(e){console.error(e);}
+    }
+    loadS();loadR();if(admin)loadU();
+  });
+
+  function loadU(){
+    db.ref("users").on("value",s=>{
+      const users=s.val(),c=document.getElementById("ut");if(!users)return c.innerHTML="Нет пользователей.";
+      db.ref("banned").once("value",bs=>{
+        const banned=bs.val()||{};
+        c.innerHTML="<tr><th>Email</th><th>IP</th><th>Действие</th></tr>"+Object.entries(users).map(([uid,u])=>`
+          <tr style="border-bottom:1px solid #334155;">
+            <td>${e(u.email)}</td><td>${e(u.ip)}</td>
+            <td>${uid!==auth.currentUser.uid?`<button class="danger" style="padding:4px 8px;font-size:12px;" onclick="ban('${uid}',${!!banned[uid]})">${banned[uid]?"Разбан":"Бан"}</button>`:"Вы (Админ)"}</td>
+          </tr>`).join("");
+      });
+    });
+  }
+  async function ban(uid,b){if(confirm(b?"Разбанить пользователя?":"Заблокировать пользователя?"))await db.ref("banned/"+uid).set(b?null:true);}
+
 <div class="card">
   <h2>Добавить песню</h2>
   <input id="t" placeholder="Название песни" /><textarea id="ly" placeholder="Текст песни"></textarea>
