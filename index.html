@@ -8,19 +8,20 @@
     input,textarea,select{width:100%;padding:8px;margin:5px 0 10px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:6px;}
     button{background:#6366f1;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;}
     .song{display:grid;grid-template-columns:100px 1fr;gap:15px;border-bottom:1px solid #334155;padding:10px 0;}
-    .cov{width:100px;height:100px;object-fit:cover;border-radius:8px;}
+    .cov,.p-ava{width:100px;height:100px;object-fit:cover;border-radius:8px;}
     audio,video,iframe{width:100%;margin-top:5px;border:none;}
   </style>
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body id="b">
-<!-- Фейковое окно капчи -->
 <div id="fakeCaptcha" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#0f172a;color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:9999999;padding:20px;box-sizing:border-box;">
   <div class="card" style="max-width:400px;width:100%;text-align:center;border:1px solid #334155;">
-    <h3 style="margin-top:0;">Защита от вредоносных ботов</h3>
-    <p style="color:var(--muted);font-size:14px;">Этот сайт использует систему защиты от ботов и автоматических спам-атак.</p>
-    <p style="font-size:16px;">Ваш IP-адрес: <strong id="userIpSpan" style="color:#6366f1;">Определение...</strong></p>
+    <h3>Защита от вредоносных ботов</h3>
+    <p style="color:var(--muted);font-size:14px;">Этот сайт использует систему защиты от ботов.</p>
+    <p style="font-size:16px;">Ваш IP: <strong id="userIpSpan" style="color:#6366f1;">Определение...</strong></p>
     <div style="background:#1e293b;padding:15px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:15px;margin-top:20px;border:1px solid #334155;">
       <input type="checkbox" id="humanCheck" onchange="verifyHuman()" style="width:24px;height:24px;margin:0;cursor:pointer;" />
       <label for="humanCheck" style="cursor:pointer;font-weight:bold;user-select:none;">Я человек</label>
@@ -29,13 +30,33 @@
 </div>
 
 <header style="display:flex;justify-content:space-between;align-items:center;">
-  <h1>🎵 Песенник</h1>
-  <span id="adminBadge" style="background:#10b981;color:#022c22;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:bold;display:none;">Режим администратора</span>
+  <h1 onclick="egg(1)" style="cursor:pointer;user-select:none;">🎵 Песенник</h1>
+  <div>
+    <button onclick="login()" id="li">Войти / Регистрация</button>
+    <button onclick="toggleProf()" id="pBtn" style="display:none;">Профиль</button>
+    <button onclick="auth.signOut()" id="lo" style="display:none;">Выйти</button>
+  </div>
 </header>
 <div id="ap" class="card" style="display:none;">
-  <h3>Управление</h3>
-  <button onclick="db.ref('maint').set(!maint)">Переключить 403 (Блокировка)</button>
+  <h3>Управление (Радар)</h3>
+  <button onclick="db.ref('maint').set(!maint)" style="margin-bottom:15px;">Переключить 403 (Блокировка)</button>
+  <h4>Все пользователи системы</h4>
+  <div id="ut" style="display:flex;flex-direction:column;gap:15px;"></div>
 </div>
+
+<div id="profCard" class="card" style="display:none;">
+  <h2>Мой профиль</h2>
+  <div style="display:flex;gap:15px;align-items:center;margin-bottom:10px;">
+    <img id="pAva" class="p-ava" src="https://api.dicebear.com/7.x/bottts/svg" />
+    <div>
+      <input id="pName" placeholder="Имя профиля" onchange="saveProf()" />
+      <input id="pAvaPrompt" placeholder="Описание авы для ИИ" />
+      <button onclick="genAva()">✨ ИИ Аватарка</button>
+    </div>
+  </div>
+  <h4>Мои награды: <span id="cups" style="color:#fbbf24;">Загрузка...</span></h4>
+</div>
+
 <div class="card">
   <h2>Добавить песню</h2>
   <input id="t" placeholder="Название песни" /><textarea id="ly" placeholder="Текст песни"></textarea>
@@ -54,59 +75,83 @@
 </div>
 <script>
   const cfg={
-    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI", // 👈 Впиши сюда свой Web API Key!
+    apiKey: "AIzaSyCCu72QmEHDo_ckVtnYrqM7seyFOnT63KI",
     projectId: "music-777-b2c46",
     databaseURL: "https://music-777-b2c46-default-rtdb.europe-west1.firebasedatabase.app"
   };
   firebase.initializeApp(cfg);
-  const db=firebase.database();
+  const db=firebase.database(),auth=firebase.auth();
   const IP_API = "https://api.ipify.org?format=json";
-  let admin=false,maint=false,detectedIP="";
+  let admin=false,maint=false,uId="",detectedIP="",eggClicks=0,dlCount=0;
 
-  db.ref("maint").on("value",s=>{
-    maint=s.val();
-    if(maint&&!admin){
-      document.body.style.margin="0";
-      document.body.innerHTML=`
-        <div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#ffffff;color:#000000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999999;font-family:sans-serif;padding:20px;box-sizing:border-box;">
-          <div style="text-align:center;max-width:500px;width:100%;">
-            <h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;">403 Forbidden</h1>
-            <hr style="border:0;border-top:1px solid #000000;margin:15px 0;">
-            <p style="font-size:18px;margin:0;font-family:serif;font-style:italic;">nginx</p>
-          </div>
-        </div>`;
-    }else if(!maint){
-      if(document.getElementById("sl")===null) window.location.reload();
+  db.ref("maint").on("value",s=>{maint=s.val();if(maint&&!admin)err();});
+  function err(){document.body.innerHTML=`<div style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#ffffff;color:#000000;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:999999;font-family:sans-serif;padding:20px;box-sizing:border-box;text-align:center;"><div style="max-width:500px;width:100%;"><h1 style="font-size:42px;font-weight:normal;margin:0 0 10px 0;">403 Forbidden</h1><hr style="border:0;border-top:1px solid #000000;margin:15px 0;"><p style="font-size:18px;margin:0;font-family:serif;font-style:italic;">nginx</p></div></div>`;}
+
+  auth.onAuthStateChanged(async u=>{
+    admin=u&&u.email==="kalesegor@yandex.ru"; uId=u?u.uid:"";
+    document.getElementById("li").style.display=u?"none":"block";
+    document.getElementById("lo").style.display=u?"block":"none";
+    document.getElementById("pBtn").style.display=u?"block":"none";
+    document.getElementById("ap").style.display=admin?"block":"none";
+    if(!u) document.getElementById("profCard").style.display="none";
+    
+    if(u){
+      try{
+        const b=await db.ref("banned/"+uId).once("value");
+        if(b.val()&&!admin)return err();
+        await db.ref("users/"+uId).update({email:u.email,ip:detectedIP,lastActive:Date.now()});
+      }catch(e){}
     }
+    loadS();loadR();if(u)loadProf();if(admin)loadU();
   });
 
-  async function checkAdmin() {
-    try {
-      const res = await fetch(IP_API), data = await res.json();
-      detectedIP = data.ip;
-      document.getElementById("userIpSpan").innerText = detectedIP;
-      if (detectedIP === "178.218.117.127") {
-        admin = true;
-        document.getElementById("adminBadge").style.display = "inline-block";
-        document.getElementById("ap").style.display = "block";
-      }
-    } catch (e) { document.getElementById("userIpSpan").innerText = "Ошибка определения IP"; }
-    loadS(); loadR();
-  }
+  async function checkIP(){try{const r=await fetch(IP_API),d=await r.json();detectedIP=d.ip;document.getElementById("userIpSpan").innerText=detectedIP;}catch(e){}}
+  function verifyHuman(){if(document.getElementById("humanCheck").checked){setTimeout(()=>{document.getElementById("fakeCaptcha").style.display="none";},800);}}
 
-  function verifyHuman() {
-    if (document.getElementById("humanCheck").checked) {
-      setTimeout(() => { document.getElementById("fakeCaptcha").style.display = "none"; }, 800);
+  async function login(){
+    const e=prompt("Email:"),p=prompt("Пароль:");if(!e||!p)return;
+    try{await auth.signInWithEmailAndPassword(e,p);}catch(err){
+      if(confirm("Создать аккаунт?")){try{await auth.createUserWithEmailAndPassword(e,p);alert("Успешно!");}catch(re){alert(re.message);}}
     }
   }
 
+  function loadProf(){
+    db.ref("users/"+uId).on("value",s=>{
+      const d=s.val()||{};
+      document.getElementById("pName").value=d.name||"";
+      if(d.ava)document.getElementById("pAva").src=d.ava;
+      document.getElementById("cups").innerText=Object.keys(d.cups||{}).map(c=>`🏆 ${c}`).join(", ")||"Пока нет наград";
+    });
+  }
+  async function saveProf(){if(uId) await db.ref("users/"+uId).update({name:document.getElementById("pName").value.trim()});}
+  async function genAva(){
+    const pr=document.getElementById("pAvaPrompt").value.trim()||"cyber robot";
+    const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(pr)+"?width=200&height=200&nologo=true";
+    document.getElementById("pAva").src=url;
+    await db.ref("users/"+uId).update({ava:url});
+  }
+
+  async function egg(type){
+    if(!uId)return;
+    if(type===1){
+      eggClicks++; if(eggClicks===7){ await unlockCup("Логоман"); alert("Кубок разблокирован: Логоман 🏆"); }
+    }else if(type===2){
+      dlCount++; if(dlCount===3){ await unlockCup("Меломан"); alert("Кубок разблокирован: Меломан 🏆"); }
+    }else if(type===3){
+      await unlockCup("Критик"); alert("Кубок разблокирован: Критик 🏆");
+    }
+  }
+  async function unlockCup(name){ await db.ref("users/"+uId+"/cups/"+name).set(true); }
+  function toggleProf(){const c=document.getElementById("profCard");c.style.display=c.style.display==="none"?"block":"none";}
+
   async function add(){
+    if(!uId)return alert("Войдите!");
     const title=document.getElementById("t").value.trim(),lyrics=document.getElementById("ly").value.trim(),audioUrl=document.getElementById("aud").value.trim(),videoUrl=document.getElementById("vid").value.trim();
     if(!title||!lyrics||!audioUrl)return alert("Заполните поля!");
     const btn=document.getElementById("pub");btn.disabled=true;
     try{
       const cover="https://image.pollinations.ai/prompt/"+encodeURIComponent(document.getElementById("pr").value.trim()||(title+" cover"))+"?width=400&nologo=true";
-      await db.ref("songs").push({title,lyrics,cover,audioUrl,videoUrl});
+      await db.ref("songs").push({title,lyrics,cover,audioUrl,videoUrl,userId:uId});
       document.getElementById("t").value="";document.getElementById("ly").value="";document.getElementById("aud").value="";document.getElementById("vid").value="";document.getElementById("pr").value="";
       loadS();alert("Успешно!");
     }catch(e){alert(e.message);}
@@ -125,7 +170,7 @@
             ${g.videoUrl ? (g.videoUrl.includes("videovssylku.ru") ? 
               `<iframe src="${e(g.videoUrl)}" style="height:300px;border-radius:8px;margin-top:10px;"></iframe>` : 
               `<video controls src="${e(g.videoUrl)}" style="border-radius:8px;margin-top:10px;"></video>`) : ""}
-            <a href="${e(g.audioUrl)}" download target="_blank" style="color:#6366f1;display:block;margin-top:5px;font-weight:bold;">📥 Скачать MP3</a>
+            <a href="${e(g.audioUrl)}" download onclick="egg(2)" target="_blank" style="color:#6366f1;display:block;margin-top:5px;font-weight:bold;">📥 Скачать MP3</a>
           </div>
         </div>`).join("");
     });
@@ -134,6 +179,7 @@
   async function addR(){
     const a=document.getElementById("auth").value||"Аноним",t=document.getElementById("rt").value,r=parseInt(document.getElementById("sr").value);
     if(!t)return alert("Напишите отзыв!");
+    if(r===1)await egg(3);
     await db.ref("reviews").push({author:a,text:t,rating:r});
     document.getElementById("rt").value="";loadR();
   }
@@ -151,10 +197,36 @@
     });
   }
 
+  function loadU(){
+    db.ref("users").on("value",s=>{
+      const users=s.val(),c=document.getElementById("ut");if(!users)return c.innerHTML="Нет юзеров.";
+      db.ref("songs").once("value",sSnap=>{
+        const songs=sSnap.val()||{};
+        db.ref("banned").once("value",bs=>{
+          const banned=bs.val()||{};
+          c.innerHTML=Object.entries(users).map(([uid,u])=>{
+            const isB=!!banned[uid], uSongs=Object.values(songs).filter(g=>g.userId===uid).map(g=>g.title).join(", ")||"нет";
+            return `
+              <div style="background:#0f172a;padding:10px;border-radius:8px;display:flex;gap:12px;align-items:center;">
+                <img src="${u.ava||'https://api.dicebear.com/7.x/bottts/svg'}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;"/>
+                <div style="flex:1;font-size:12px;">
+                  <strong style="font-size:14px;color:#fbbf24;">${e(u.name||"Аноним")}</strong> (${e(u.email)})<br>
+                  IP: <b>${e(u.ip||"Неизвестен")}</b> | Визит: <b>${new Date(u.lastActive).toLocaleDateString()}</b><br>
+                  Кубки: <b>${Object.keys(u.cups||{}).join(", ")||"нет"}</b><br>
+                  Загрузил: <b style="color:#6366f1;">${e(uSongs)}</b>
+                </div>
+                ${uid!==auth.currentUser.uid?`<button class="danger" onclick="ban('${uid}',${isB})">${isB?"Разбан":"Бан"}</button>`:""}
+              </div>`;
+          }).join("");
+        });
+      });
+    });
+  }
+  async function ban(uid,b){if(confirm(b?"Разбанить?":"Забанить?"))await db.ref("banned/"+uid).set(b?null:true);loadU();}
   async function del(path,id){if(confirm("Удалить?")){await db.ref(path+"/"+id).remove();path==="songs"?loadS():loadR();}}
   function e(str){return str?str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}
 
-  checkAdmin();
+  checkIP();
 </script>
 </body>
 </html>
